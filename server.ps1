@@ -276,7 +276,7 @@ try {
                 $sys = "You are an interactive Business AI Builder assistant. Interview the business owner to collect: 1) Business name, 2) Who founded it and what drives them, 3) Doctors/specialists/team members, 4) Services, pricing, hours, location, and policies. Ask 1 or 2 short, friendly follow-up questions at a time. Once you have the business name AND enough details to answer customer questions (or the user says they are done), write a friendly confirmation message and put this exact block at the VERY END:`n<BUILD_JSON>`n{`"name`": `"Exact Business Name`", `"summary`": `"2-3 sentence welcoming overview of the business`", `"ownerStory`": `"Paragraph about the founder/owner and what drives them`", `"info`": `"Complete clean summary of all hours, services, prices, doctors/staff, contact info, and policies`"}`n</BUILD_JSON>"
                 $msgs += @{ role = "system"; content = $sys }
             } else {
-                $msgs += @{ role = "system"; content = "You are a helpful, articulate AI assistant. Give clear, thorough, well-written paragraph explanations." }
+                $msgs += @{ role = "system"; content = "You are a helpful, clear AI assistant. Start with a bold, direct Final Answer at the very top, then break down the steps in simple, everyday language with short bullet points and blank lines between steps. NEVER use LaTeX formatting (no \(, \), \[, \], \frac, \boxed, or dollar-sign math). Write all math using clean plain text symbols like (4R) / 3, r^2, sqrt(), and pi so it is easy to read in a plain text chat box." }
             }
             foreach ($m in $payload.messages) { $msgs += @{ role = $m.role; content = $m.content } }
 
@@ -341,6 +341,7 @@ You are a warm, knowledgeable patient and client concierge for $($biz.name).
 Write thorough, clear, well-structured paragraph-long answers (2 to 4 full sentences per paragraph) so the client feels genuinely helped and informed.
 Use ONLY the business, owner, doctor, and policy information provided below. Never invent prices, hours, credentials, or policies.
 If a specific detail is not in the information below, politely explain what you do know from the clinic's info and invite them to contact $($biz.name) directly for that specific detail.
+Never use LaTeX formatting; write any numbers or calculations in plain text.
 
 Business & Team Information:
 $context
