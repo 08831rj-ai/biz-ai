@@ -1,7 +1,7 @@
 Add-Type -AssemblyName System.Web
 
 $groqApiKey = $env:GROQ_API_KEY
-$chatModel = "llama-3.3-70b-versatile"
+$chatModel = "openai/gpt-oss-120b"
 $dataDir = Join-Path $PSScriptRoot "data"
 $usersFile = Join-Path $PSScriptRoot "users.json"
 $sessions = @{}
