@@ -74,7 +74,7 @@ function Send-Json($res, $obj, $status = 200) {
     $res.Close()
 }
 
-function Invoke-Groq($messages, $temp = 0.7) {
+function Invoke-Groq($messages, $temp = 0.7, $useWebSearch = $false) {
     if (-not $groqApiKey) { return "Error: GROQ_API_KEY is missing in Render Environment Variables." }
     $url = "https://api.groq." + "com/openai/v1/chat/completions"
     $headers = @{ Authorization = "Bearer $($groqApiKey.Trim())" }
@@ -82,8 +82,9 @@ function Invoke-Groq($messages, $temp = 0.7) {
     foreach ($m in $messages) {
         $cleanMsgs += @{ role = [string]$m.role; content = [string]$m.content }
     }
+    $activeModel = if ($useWebSearch) { "groq/compound-mini" } else { $chatModel }
     $payload = @{
-        model = $chatModel
+        model = $activeModel
         messages = $cleanMsgs
         temperature = $temp
     }
@@ -102,31 +103,39 @@ function Try-FastMath($question) {
     if ($question -notmatch '(\d+\s*[\+\-\*\/\%\^]\s*\d+|calculate|percent|%|tax|discount|total|sum|multiply|divide|add|subtract|average|how much is|what is \d)') {
         return $null
     }
+    if ($question -match '(fraction|simplify|derive|prove|integral|derivative|solve for|equation|source|cite|proof|explain)') {
+        return $null
+    }
     $t0 = [System.Diagnostics.Stopwatch]::StartNew()
-    $sys = "Convert the math question into a pure arithmetic expression using ONLY numbers, decimals, and + - * / ( ). Convert percentages like 18.5% to 0.185. If it is NOT a math calculation, reply ONLY with: NOT_MATH"
+    $sys = "Convert the math question into a pure arithmetic expression using ONLY numbers, decimals, and + - * / ( ). Convert percentages like 18.5% to 0.185. If it is NOT a simple arithmetic calculation, reply ONLY with: NOT_MATH"
     try {
         $formula = (Invoke-Groq @(@{ role = "system"; content = $sys }, @{ role = "user"; content = $question }) 0.0).Trim()
         if ($formula -eq "NOT_MATH" -or $formula -notmatch '^[\d\s\+\-\*\/\(\)\.]+$') { return $null }
         $exact = [Data.DataTable]::new().Compute($formula, $null)
         $t0.Stop()
         $sec = [Math]::Round($t0.Elapsed.TotalSeconds, 3)
-        return "Answer: **$exact**`n`nSolved in ${sec}s (Formula: ``$formula``)"
+        return "**Answer:** $exact`n`nSolved in ${sec}s"
     } catch {
         return $null
     }
 }
 
-function Call-AiChat($messages) {
+function Call-AiChat($messages, $allowSearch = $true) {
     $t0 = [System.Diagnostics.Stopwatch]::StartNew()
     $lastUser = ($messages | Where-Object { $_.role -eq "user" } | Select-Object -Last 1).content
+    $wantsSources = $false
     if ($lastUser) {
-        $mathReply = Try-FastMath $lastUser
-        if ($mathReply) { return $mathReply }
+        if ($allowSearch -and $lastUser -match '(source|sources|citation|citations|cite|link|links|reference|references|proof|where did you get|verify|latest|news|today|2026|2027)') {
+            $wantsSources = $true
+        } else {
+            $mathReply = Try-FastMath $lastUser
+            if ($mathReply) { return $mathReply }
+        }
     }
-    $replyText = Invoke-Groq $messages 0.7
+    $replyText = Invoke-Groq $messages 0.7 $wantsSources
     $t0.Stop()
     $sec = [Math]::Round($t0.Elapsed.TotalSeconds, 2)
-    return "$replyText`n`nAnswered in ${sec}s"
+    return "$replyText`n`n*Answered in ${sec}s*"
 }
 
 function Save-BusinessData($slug, $owner, $name, $rawInfo, $employees, $shareStaffWithAi, $summary = "", $ownerStory = "") {
@@ -273,14 +282,23 @@ try {
             $payload = $reader.ReadToEnd() | ConvertFrom-Json
             $msgs = @()
             if ($payload.mode -eq "build") {
-                $sys = "You are an interactive Business AI Builder assistant. Interview the business owner to collect: 1) Business name, 2) Who founded it and what drives them, 3) Doctors/specialists/team members, 4) Services, pricing, hours, location, and policies. Ask 1 or 2 short, friendly follow-up questions at a time. Once you have the business name AND enough details to answer customer questions (or the user says they are done), write a friendly confirmation message and put this exact block at the VERY END:`n<BUILD_JSON>`n{`"name`": `"Exact Business Name`", `"summary`": `"2-3 sentence welcoming overview of the business`", `"ownerStory`": `"Paragraph about the founder/owner and what drives them`", `"info`": `"Complete clean summary of all hours, services, prices, doctors/staff, contact info, and policies`"}`n</BUILD_JSON>"
+                $sys = "You are an interactive Business AI Builder assistant. Interview the business owner to collect: 1) Business name, 2) Who founded it and what drives them, 3) Doctors/specialists/team members, 4) Services, pricing, hours, location, and policies. Ask 1 or 2 short, friendly follow-up questions at a time with clean blank lines between paragraphs. Once you have the business name AND enough details to answer customer questions (or the user says they are done), write a friendly confirmation message and put this exact block at the VERY END:`n<BUILD_JSON>`n{`"name`": `"Exact Business Name`", `"summary`": `"2-3 sentence welcoming overview of the business`", `"ownerStory`": `"Paragraph about the founder/owner and what drives them`", `"info`": `"Complete clean summary of all hours, services, prices, doctors/staff, contact info, and policies`"}`n</BUILD_JSON>"
                 $msgs += @{ role = "system"; content = $sys }
             } else {
-                $msgs += @{ role = "system"; content = "You are a helpful, clear AI assistant. Start with a bold, direct Final Answer at the very top, then break down the steps in simple, everyday language with short bullet points and blank lines between steps. NEVER use LaTeX formatting (no \(, \), \[, \], \frac, \boxed, or dollar-sign math). Write all math using clean plain text symbols like (4R) / 3, r^2, sqrt(), and pi so it is easy to read in a plain text chat box." }
+                $sys = @"
+You are a helpful, clear AI assistant. Follow these formatting rules strictly so your responses look clean and easy to read:
+1. Start with a bold, direct **Final Answer:** at the very top, followed by a blank line.
+2. Always leave a blank line between paragraphs, headings, and numbered steps so the text has breathing room and never looks cramped.
+3. For ALL fractions, write them as real stacked LaTeX fractions using $\frac{numerator}{denominator}$ (for example, write $\frac{2}{3}$ or $\frac{4R}{3}$—NEVER write slash fractions like 2/3). Wrap inline math in single dollar signs $...$ and centered equations in double dollar signs $$...$$.
+4. Keep explanations simple, clear, and step-by-step.
+5. Whenever the user asks for sources, citations, links, or proof, include a **Sources** section at the bottom with clickable Markdown links like [Source Name](https://example.com).
+"@
+                $msgs += @{ role = "system"; content = $sys }
             }
             foreach ($m in $payload.messages) { $msgs += @{ role = $m.role; content = $m.content } }
 
-            $reply = Call-AiChat $msgs
+            $allowSearch = ($payload.mode -ne "build")
+            $reply = Call-AiChat $msgs $allowSearch
             $slug = $null; $bizName = $null
             if ($reply -match '(?s)<BUILD_JSON>\s*(\{.*?\})\s*</BUILD_JSON>') {
                 try {
@@ -338,10 +356,10 @@ try {
 
             $sys = @"
 You are a warm, knowledgeable patient and client concierge for $($biz.name).
-Write thorough, clear, well-structured paragraph-long answers (2 to 4 full sentences per paragraph) so the client feels genuinely helped and informed.
+Write thorough, clear, well-spaced paragraph-long answers (2 to 4 full sentences per paragraph, with a blank line between paragraphs) so the client feels genuinely helped and informed.
 Use ONLY the business, owner, doctor, and policy information provided below. Never invent prices, hours, credentials, or policies.
 If a specific detail is not in the information below, politely explain what you do know from the clinic's info and invite them to contact $($biz.name) directly for that specific detail.
-Never use LaTeX formatting; write any numbers or calculations in plain text.
+If you write any fractions, format them as real stacked LaTeX fractions using $\frac{numerator}{denominator}$ (never write 2/3).
 
 Business & Team Information:
 $context
@@ -353,7 +371,7 @@ $context
             } else {
                 $msgs += @{ role = "user"; content = $payload.question }
             }
-            $reply = Call-AiChat $msgs
+            $reply = Call-AiChat $msgs $false
             Send-Json $res @{ answer = $reply }
         }
         else {
