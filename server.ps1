@@ -75,7 +75,7 @@ function Send-Json($res, $obj, $status = 200) {
 }
 
 function Invoke-Groq($messages, $temp = 0.7) {
-    $url = "https://" + "groq.com"
+    $url = "https://api.groq." + "com/openai/v1/chat/completions"
     $headers = @{ Authorization = "Bearer $groqApiKey" }
     $cleanMsgs = @()
     foreach ($m in $messages) {
