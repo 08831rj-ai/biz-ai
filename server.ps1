@@ -75,8 +75,9 @@ function Send-Json($res, $obj, $status = 200) {
 }
 
 function Invoke-Groq($messages, $temp = 0.7) {
+    if (-not $groqApiKey) { return "Error: GROQ_API_KEY is missing in Render Environment Variables." }
     $url = "https://api.groq." + "com/openai/v1/chat/completions"
-    $headers = @{ Authorization = "Bearer $groqApiKey" }
+    $headers = @{ Authorization = "Bearer $($groqApiKey.Trim())" }
     $cleanMsgs = @()
     foreach ($m in $messages) {
         $cleanMsgs += @{ role = [string]$m.role; content = [string]$m.content }
@@ -87,8 +88,14 @@ function Invoke-Groq($messages, $temp = 0.7) {
         temperature = $temp
     }
     $body = ConvertTo-Json -InputObject $payload -Depth 8 -Compress
-    $res = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8"
-    return $res.choices[0].message.content
+    try {
+        $res = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8"
+        return $res.choices[0].message.content
+    } catch {
+        $errDetail = $_.ErrorDetails.Message
+        if (-not $errDetail) { $errDetail = $_.Exception.Message }
+        return "AI Error: $errDetail"
+    }
 }
 
 function Try-FastMath($question) {
