@@ -1,0 +1,476 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>make.local</title>
+<style>
+  :root {
+    --bg: #0b0c0e; --sidebar: #131519; --surface: #1b1e24; --surface-hover: #252932;
+    --border: #2a2f3a; --text: #f1f3f7; --muted: #8e96a4; --accent: #8ab4f8;
+    --accent-2: #c58af9; --build: #3b82f6; --manage: #10b981; --code-bg: #111317;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+  /* AUTH SCREEN */
+  #auth-screen {
+    display: flex; height: 100vh; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(circle at 50% 15%, rgba(138,180,248,0.12), transparent 50%), var(--bg);
+  }
+  .auth-card {
+    width: 100%; max-width: 400px; background: var(--sidebar); border: 1px solid var(--border);
+    border-radius: 22px; padding: 32px 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .auth-logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px rgba(138,180,248,0.6); }
+  .auth-sub { color: var(--muted); font-size: 13.5px; margin-bottom: 22px; line-height: 1.5; }
+  .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); padding: 4px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 18px; }
+  .auth-tab { padding: 8px; border: none; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; border-radius: 9px; cursor: pointer; }
+  .auth-tab.active { background: var(--surface); color: var(--text); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .field input { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 11px 13px; border-radius: 11px; font-size: 14px; outline: none; }
+  .field input:focus { border-color: var(--accent); }
+  .auth-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b0c0e; font-weight: 700; font-size: 14.5px; cursor: pointer; margin-top: 4px; }
+  .auth-err { color: #f87171; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+
+  /* APP SHELL */
+  #app-shell { display: none; width: 100%; height: 100vh; }
+  .sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; }
+  .new-btn { background: linear-gradient(135deg, rgba(138,180,248,0.16), rgba(197,138,249,0.16)); color: var(--text); border: 1px solid rgba(138,180,248,0.35); padding: 11px 16px; border-radius: 14px; cursor: pointer; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 10px 8px; }
+  .hist-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .hist-item { padding: 9px 12px; border-radius: 10px; font-size: 13.5px; color: var(--muted); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hist-item span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-item:hover, .hist-item.active { background: var(--surface); color: var(--text); }
+  .del-x { color: var(--muted); font-size: 15px; opacity: 0.5; padding: 0 4px; }
+  .del-x:hover { color: #f87171; opacity: 1; }
+  .biz-box { border-top: 1px solid var(--border); padding-top: 10px; max-height: 170px; overflow-y: auto; }
+  .biz-row { display: flex; align-items: center; justify-content: space-between; border-radius: 9px; padding-right: 4px; }
+  .biz-row:hover { background: var(--surface); }
+  .biz-link { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; color: var(--accent); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 5px 6px; border-radius: 6px; }
+  .icon-btn:hover { color: var(--text); background: var(--surface-hover); }
+  .user-footer { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); padding-left: 8px; padding-right: 4px; }
+  .logout-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+
+  .main { flex: 1; display: flex; flex-direction: column; height: 100vh; background: radial-gradient(circle at 50% 0%, rgba(138,180,248,0.07), transparent 45%), var(--bg); }
+  .topbar { padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .brand { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+  .pill-wrap { background: var(--sidebar); padding: 4px; border-radius: 999px; border: 1px solid var(--border); display: flex; gap: 4px; }
+  .pill { padding: 7px 16px; border-radius: 999px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pill.active-ask { background: var(--surface-hover); color: var(--text); }
+  .pill.active-build { background: var(--build); color: #fff; }
+  .pill.active-manage { background: var(--manage); color: #052016; }
+
+  #chat-view { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .messages { flex: 1; overflow-y: auto; padding: 32px 18px; display: flex; flex-direction: column; align-items: center; }
+  .msg-col { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: 24px; }
+  .empty { text-align: center; margin-top: 9vh; }
+  .empty h1 { font-size: 36px; font-weight: 650; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+  .empty p { color: var(--muted); font-size: 15px; max-width: 500px; margin: 0 auto 28px; line-height: 1.55; }
+  .chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; max-width: 640px; margin: 0 auto; text-align: left; }
+  .chip { background: var(--sidebar); border: 1px solid var(--border); padding: 14px 16px; border-radius: 14px; cursor: pointer; }
+  .chip:hover { background: var(--surface); border-color: var(--accent); }
+  .chip b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .chip span { font-size: 12.5px; color: var(--muted); }
+
+  .row { display: flex; gap: 14px; line-height: 1.68; font-size: 15px; }
+  .row.user { justify-content: flex-end; }
+  .bubble-user { background: var(--surface); border: 1px solid var(--border); padding: 12px 18px; border-radius: 20px 20px 4px 20px; max-width: 78%; white-space: pre-wrap; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #4285f4, #a855f7); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .bubble-ai { flex: 1; white-space: pre-wrap; }
+  .link-card { margin-top: 6px; background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.35); padding: 16px 18px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .link-card .badge { font-size: 12px; font-weight: 700; color: var(--manage); text-transform: uppercase; }
+  .link-card a { color: var(--accent); font-size: 15px; font-weight: 600; word-break: break-all; text-decoration: none; }
+
+  .input-area { padding: 12px 18px 24px; display: flex; justify-content: center; }
+  .composer { width: 100%; max-width: 780px; background: var(--sidebar); border: 1px solid var(--border); border-radius: 26px; padding: 8px 10px 8px 20px; display: flex; align-items: flex-end; gap: 10px; }
+  .composer textarea { flex: 1; background: transparent; border: none; color: var(--text); font-family: inherit; font-size: 15px; resize: none; max-height: 160px; padding: 9px 0; outline: none; }
+  .send-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0f1012; font-weight: 800; font-size: 16px; cursor: pointer; }
+  .send-btn:disabled { opacity: .35; }
+  .dots span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 5px; animation: blink 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  #manage-view { display: none; flex: 1; overflow-y: auto; padding: 28px 20px 60px; }
+  .m-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .card { background: var(--sidebar); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+  .card h3 { font-size: 16px; margin-bottom: 6px; }
+  .card p.sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .m-top { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  select, .m-input, .m-area { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; outline: none; }
+  .m-area { width: 100%; min-height: 170px; resize: vertical; line-height: 1.5; }
+  .btn { padding: 10px 16px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .btn-green { background: var(--manage); color: #052016; }
+  .btn-blue { background: var(--build); color: #fff; }
+  .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-red { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+  .emp-grid { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr 1.2fr auto; gap: 8px; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  .toggle-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13.5px; color: var(--muted); }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--manage); color: #052016; font-weight: 700; padding: 11px 18px; border-radius: 12px; display: none; }
+</style>
+</head>
+<body>
+
+  <!-- SIGN IN / CREATE ACCOUNT SCREEN -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo"><span class="brand-dot"></span>make.local</div>
+      <p class="auth-sub">Sign in or create an account to build and manage your own custom client AI links.</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" onclick="setAuthTab('login')">Sign In</button>
+        <button id="tab-signup" class="auth-tab" onclick="setAuthTab('signup')">Create Account</button>
+      </div>
+      <div class="field"><label>Username</label><input id="a-user" placeholder="e.g. rayan" onkeydown="if(event.key==='Enter')submitAuth()"></div>
+      <div class="field"><label>Password</label><input id="a-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')submitAuth()"></div>
+      <button id="auth-submit" class="auth-btn" onclick="submitAuth()">Sign In</button>
+      <div id="auth-err" class="auth-err"></div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE (SHOWN AFTER LOGIN) -->
+  <div id="app-shell">
+    <aside class="sidebar">
+      <button class="new-btn" onclick="newChat()"><span>+</span> New chat</button>
+      <div class="sec-title">Chat History</div>
+      <div class="hist-list" id="hist-list"></div>
+      <div class="sec-title">Your Client AI Links</div>
+      <div class="biz-box" id="biz-list"></div>
+      <div class="user-footer">
+        <span>&#128100; <b id="who-user"></b></span>
+        <button class="logout-btn" onclick="logout()">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="brand"><span class="brand-dot"></span>make.local</div>
+        <div class="pill-wrap">
+          <button id="pill-ask" class="pill active-ask" onclick="switchMode('ask')">Ask Anything</button>
+          <button id="pill-build" class="pill" onclick="switchMode('build')">Build Business AI</button>
+          <button id="pill-manage" class="pill" onclick="switchMode('manage')">Manage</button>
+        </div>
+      </header>
+
+      <div id="chat-view">
+        <div class="messages" id="scroll-box"><div class="msg-col" id="msg-col"></div></div>
+        <div class="input-area">
+          <div class="composer">
+            <textarea id="prompt" rows="1" placeholder="Ask math, coding, or anything..." onkeydown="onKey(event)" oninput="autoGrow(this)"></textarea>
+            <button class="send-btn" id="send-btn" onclick="send()">&#10148;</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="manage-view">
+        <div class="m-wrap">
+          <div class="card">
+            <h3>Your Companies &amp; Data Control</h3>
+            <p class="sub">Only businesses created under your account appear here. Each gets its own public client link.</p>
+            <div class="m-top">
+              <select id="m-select" onchange="loadManageBiz(this.value)" style="min-width:220px;"></select>
+              <button class="btn btn-ghost" onclick="copyClientLink()">Copy Client Link</button>
+              <button class="btn btn-ghost" onclick="openClientLink()">Open Client Chat &#8599;</button>
+              <button class="btn btn-blue" onclick="newManageBiz()">+ New Company</button>
+              <button class="btn btn-red" onclick="deleteManageBiz()">Delete</button>
+            </div>
+          </div>
+
+          <div id="m-editor" style="display:none;flex-direction:column;gap:20px;">
+            <div class="card">
+              <h3>Company Info &amp; AI Knowledge Base</h3>
+              <p class="sub">Everything here is what your client AI uses to answer customer questions.</p>
+              <div style="margin-bottom:12px;">
+                <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Business Name</label>
+                <input id="m-name" class="m-input" style="width:100%;max-width:400px;">
+              </div>
+            <div style="margin-bottom:12px;">
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Custom Client Link Ending (e.g. guj-physical-therapy or guj-pt)</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="color:var(--muted);font-size:13.5px;">/b/</span>
+                <input id="m-slug" class="m-input" style="width:100%;max-width:340px;" placeholder="guj-physical-therapy">
+              </div>
+            </div>
+                          <div style="margin-bottom:12px;">
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Welcome Summary (Shown at the top of your client page)</label>
+              <textarea id="m-summary" class="m-area" style="min-height:70px;" placeholder="e.g. Personalized, one-on-one physical therapy helping you recover faster and move pain-free."></textarea>
+            </div>
+            <div style="margin-bottom:12px;">
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">About the Owner &amp; What Drives Us (Shown on your client landing page)</label>
+              <textarea id="m-owner-story" class="m-area" style="min-height:90px;" placeholder="Share the founder's background, passion, and what drives your clinic or business..."></textarea>
+            </div>
+            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Hours, Services, Pricing, Policies &amp; FAQs</label>
+              <textarea id="m-info" class="m-area" placeholder="Paste or edit your business details here..."></textarea>
+              <div class="toggle-row">
+                <input type="checkbox" id="m-share-staff" checked>
+                <label for="m-share-staff">Allow client AI to answer questions about employee names, roles &amp; schedules</label>
+              </div>
+              <div style="margin-top:16px;"><button class="btn btn-green" onclick="saveManageBiz()">Save Company Info &amp; Update AI</button></div>
+            </div>
+
+            <div class="card">
+              <h3>Doctors, Specialists &amp; Team</h3>
+              <p class="sub">Add staff members, their roles, shifts, and internal contact info.</p>
+              <div class="emp-grid">
+                <input id="e-name" class="m-input" placeholder="Full Name">
+                <input id="e-role" class="m-input" placeholder="Title / Specialty (e.g. Dr. DPT, Lead PT)">
+                <input id="e-sched" class="m-input" placeholder="Shift (e.g. Mon-Fri 9-5)">
+                <input id="e-contact" class="m-input" placeholder="Phone or Email">
+                <button class="btn btn-green" onclick="addEmployee()">+ Add</button>
+              </div>
+              <table>
+                <thead><tr><th>Name</th><th>Role</th><th>Schedule</th><th>Contact</th><th></th></tr></thead>
+                <tbody id="emp-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">Saved!</div>
+
+<script>
+let authMode = 'login';
+let currentUser = null;
+let chats = [];
+let currentId = null, currentMode = 'ask', manageSlug = null, manageEmployees = [];
+
+function setAuthTab(m) {
+  authMode = m;
+  document.getElementById('tab-login').className = 'auth-tab ' + (m === 'login' ? 'active' : '');
+  document.getElementById('tab-signup').className = 'auth-tab ' + (m === 'signup' ? 'active' : '');
+  document.getElementById('auth-submit').textContent = m === 'login' ? 'Sign In' : 'Create Account';
+  document.getElementById('auth-err').textContent = '';
+}
+
+async function submitAuth() {
+  const username = document.getElementById('a-user').value.trim();
+  const password = document.getElementById('a-pass').value;
+  if (!username || !password) { document.getElementById('auth-err').textContent = 'Enter a username and password.'; return; }
+  const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/signup';
+  const res = await fetch(endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  const data = await res.json();
+  if (!res.ok) { document.getElementById('auth-err').textContent = data.error || 'Failed'; return; }
+  enterApp(data.username);
+}
+
+async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  currentUser = null;
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+function enterApp(username) {
+  currentUser = username;
+  document.getElementById('who-user').textContent = username;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-shell').style.display = 'flex';
+  chats = JSON.parse(localStorage.getItem('makelocal_chats_' + username) || '[]');
+  if (chats.length === 0) newChat('ask'); else loadChat(chats[0].id);
+  loadBusinesses();
+}
+
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2200); }
+function saveChats() { if (currentUser) localStorage.setItem('makelocal_chats_' + currentUser, JSON.stringify(chats)); renderSidebar(); }
+
+function newChat(mode = 'ask') {
+  currentId = 'c_' + Date.now(); currentMode = mode;
+  const starter = mode === 'build' ? [{ role: 'assistant', content: "Welcome to the **Business AI Builder**!\n\nI'll ask a few quick questions to build a custom client link for your customers.\n\nFirst: **What is your business name, and what services or products do you offer?**" }] : [];
+  chats.unshift({ id: currentId, title: mode === 'build' ? 'Build Business AI' : 'New Chat', mode, messages: starter, link: null });
+  saveChats(); showView('chat'); renderChat();
+}
+
+function showView(v) {
+  document.getElementById('chat-view').style.display = v === 'chat' ? 'flex' : 'none';
+  document.getElementById('manage-view').style.display = v === 'manage' ? 'block' : 'none';
+  document.getElementById('pill-ask').className = 'pill ' + (currentMode === 'ask' ? 'active-ask' : '');
+  document.getElementById('pill-build').className = 'pill ' + (currentMode === 'build' ? 'active-build' : '');
+  document.getElementById('pill-manage').className = 'pill ' + (currentMode === 'manage' ? 'active-manage' : '');
+}
+
+function switchMode(mode) {
+  if (mode === 'manage') { currentMode = 'manage'; showView('manage'); refreshManageDropdown(); return; }
+  showView('chat'); const c = getCurrent();
+  if (!c || c.messages.length === 0 || (c.mode === 'build' && c.messages.length === 1)) { newChat(mode); }
+  else {
+    currentMode = mode; c.mode = mode;
+    if (mode === 'build' && c.messages[c.messages.length - 1].role !== 'assistant') {
+      c.messages.push({ role: 'assistant', content: "Switched to **Build Business AI**! Tell me your business name, hours, prices, and policies." });
+    }
+    saveChats(); renderChat();
+  }
+}
+
+function getCurrent() { return chats.find(c => c.id === currentId); }
+function loadChat(id) { currentId = id; const c = getCurrent(); if (c) currentMode = c.mode; showView('chat'); renderSidebar(); renderChat(); }
+function delChat(e, id) { e.stopPropagation(); chats = chats.filter(c => c.id !== id); if (currentId === id) currentId = chats[0]?.id || null; saveChats(); if (!currentId) newChat('ask'); else renderChat(); }
+
+function renderSidebar() {
+  document.getElementById('hist-list').innerHTML = chats.map(c => `<div class="hist-item ${c.id === currentId && currentMode !== 'manage' ? 'active' : ''}" onclick="loadChat('${c.id}')"><span class="t">${c.mode === 'build' ? '&#9881; ' : ''}${escapeHtml(c.title)}</span><span class="del-x" onclick="delChat(event,'${c.id}')">&times;</span></div>`).join('');
+}
+
+function quickCopy(slug) {
+  const url = window.location.origin + '/b/' + slug;
+  navigator.clipboard.writeText(url);
+  toast('Copied client link: ' + url);
+}
+
+async function loadBusinesses() {
+  try {
+    const res = await fetch('/api/businesses');
+    if (res.status === 401) { logout(); return []; }
+    const raw = await res.json();
+    const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    document.getElementById('biz-list').innerHTML = list.length
+      ? list.map(b => `<div class="biz-row"><a class="biz-link" href="/b/${b.slug}" target="_blank">&#128279; ${escapeHtml(b.name)}</a><button class="icon-btn" title="Copy Client Link" onclick="quickCopy('${b.slug}')">&#128203;</button><button class="icon-btn" title="Manage" onclick="openManageFor('${b.slug}')">&#9881;</button></div>`).join('')
+      : '<div style="font-size:12px;color:var(--muted);padding:6px 10px;">No client links yet</div>';
+    return list;
+  } catch (e) { return []; }
+}
+
+function openManageFor(slug) { manageSlug = slug; switchMode('manage'); }
+
+async function refreshManageDropdown() {
+  const list = await loadBusinesses(); const sel = document.getElementById('m-select');
+  if (!list.length) { sel.innerHTML = '<option value="">No companies yet</option>'; document.getElementById('m-editor').style.display = 'none'; return; }
+  sel.innerHTML = list.map(b => `<option value="${b.slug}">${escapeHtml(b.name)}</option>`).join('');
+  if (manageSlug && list.some(b => b.slug === manageSlug)) sel.value = manageSlug; else { manageSlug = list[0].slug; sel.value = manageSlug; }
+  loadManageBiz(manageSlug);
+}
+
+async function loadManageBiz(slug) {
+  if (!slug) return; manageSlug = slug; const res = await fetch('/api/manage/' + slug); if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById('m-editor').style.display = 'flex';
+  document.getElementById('m-name').value = data.name || '';
+  document.getElementById('m-slug').value = data.slug || '';
+  document.getElementById('m-info').value = data.rawInfo || '';
+  document.getElementById('m-summary').value = data.summary || '';
+  document.getElementById('m-owner-story').value = data.ownerStory || '';
+  document.getElementById('m-share-staff').checked = data.shareStaffWithAi !== false;
+  manageEmployees = Array.isArray(data.employees) ? data.employees : [];
+  renderEmployees();
+}
+
+function renderEmployees() {
+  const tb = document.getElementById('emp-tbody');
+  if (!manageEmployees.length) { tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:16px;">No employees added yet.</td></tr>'; return; }
+  tb.innerHTML = manageEmployees.map((e, i) => `<tr><td><b>${escapeHtml(e.name)}</b></td><td>${escapeHtml(e.role || '')}</td><td>${escapeHtml(e.schedule || '')}</td><td>${escapeHtml(e.contact || '')}</td><td style="text-align:right;"><button class="btn btn-red" style="padding:4px 10px;" onclick="removeEmployee(${i})">Remove</button></td></tr>`).join('');
+}
+
+function addEmployee() {
+  const name = document.getElementById('e-name').value.trim(); if (!name) return alert('Enter an employee name.');
+  manageEmployees.push({ name, role: document.getElementById('e-role').value.trim(), schedule: document.getElementById('e-sched').value.trim(), contact: document.getElementById('e-contact').value.trim() });
+  ['e-name','e-role','e-sched','e-contact'].forEach(id => document.getElementById(id).value = '');
+  renderEmployees(); saveManageBiz();
+}
+function removeEmployee(idx) { manageEmployees.splice(idx, 1); renderEmployees(); saveManageBiz(); }
+
+async function saveManageBiz() {
+  if (!manageSlug) return;
+  const name = document.getElementById('m-name').value.trim(); if (!name) return alert('Business name cannot be empty.');
+  const res = await fetch('/api/manage/' + manageSlug, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, customSlug: document.getElementById('m-slug').value, summary: document.getElementById('m-summary').value, ownerStory: document.getElementById('m-owner-story').value, rawInfo: document.getElementById('m-info').value, employees: manageEmployees, shareStaffWithAi: document.getElementById('m-share-staff').checked })
+  });
+  const data = await res.json();
+  if (!res.ok) return alert(data.error || 'Error saving');
+  manageSlug = data.slug; await refreshManageDropdown(); toast('Company & AI Updated!');
+}
+
+async function newManageBiz() {
+  const name = prompt('Enter new company name:'); if (!name || !name.trim()) return;
+  const res = await fetch('/api/manage/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }) });
+  const data = await res.json();
+  if (!res.ok) return alert(data.error || 'Name taken');
+  manageSlug = data.slug; await refreshManageDropdown(); toast('Company created!');
+}
+
+async function deleteManageBiz() {
+  if (!manageSlug || !confirm('Delete this company and its client AI link?')) return;
+  await fetch('/api/manage/' + manageSlug, { method: 'DELETE' }); manageSlug = null; await refreshManageDropdown(); toast('Company deleted.');
+}
+function copyClientLink() { if (manageSlug) quickCopy(manageSlug); }
+function openClientLink() { if (manageSlug) window.open('/b/' + manageSlug, '_blank'); }
+
+function useChip(mode, text) {
+  if (mode !== currentMode) newChat(mode);
+  document.getElementById('prompt').value = text;
+  send();
+}
+
+function renderChat() {
+  const c = getCurrent();
+  document.getElementById('prompt').placeholder = currentMode === 'build' ? "Answer the builder's question or paste your business details..." : "Ask math, coding, or anything...";
+  const col = document.getElementById('msg-col');
+  if (!c || c.messages.length === 0) {
+    col.innerHTML = `
+      <div class="empty">
+        <h1>Hello, ${escapeHtml(currentUser || '')}</h1>
+        <p>Ask any question in <b>Ask Anything</b>, create your own client link in <b>Build Business AI</b>, or manage your team &amp; data.</p>
+        <div class="chips">
+          <div class="chip" onclick="switchMode('build')"><b>&#9881; Build Your Client AI Link</b><span>Create a unique link to share with your customers</span></div>
+          <div class="chip" onclick="switchMode('manage')"><b>&#128101; Manage Company &amp; Staff</b><span>Edit your business hours, prices, policies, and employees</span></div>
+          <div class="chip" onclick="useChip('ask', 'Write a short, friendly welcome message and refund policy for a business.')"><b>&#9997; Draft Business Policies</b><span>Generate FAQs or policies for your client bot</span></div>
+          <div class="chip" onclick="useChip('ask', 'Calculate a 15% discount and 6.625% tax on a $120 order.')"><b>&#128290; Quick Business Math</b><span>Calculate margins, taxes, and discounts</span></div>
+        </div>
+      </div>`;
+    return;
+  }
+  col.innerHTML = c.messages.map(m => m.role === 'user'
+    ? `<div class="row user"><div class="bubble-user">${escapeHtml(m.content)}</div></div>`
+    : `<div class="row"><div class="avatar">AI</div><div class="bubble-ai">${escapeHtml(m.content).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</div></div>`
+  ).join('');
+  if (c.link) {
+    const full = window.location.origin + '/b/' + c.link;
+    col.innerHTML += `<div class="link-card"><span class="badge">&#10003; Your Unique Client Link is Live</span><span style="font-size:13px;color:var(--muted);">Share this link with your clients (no login required for them):</span><a href="/b/${c.link}" target="_blank">${full}</a></div>`;
+  }
+  document.getElementById('scroll-box').scrollTop = 999999;
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function autoGrow(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
+function onKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }
+
+async function send() {
+  const input = document.getElementById('prompt'); const text = input.value.trim(); if (!text) return;
+  const c = getCurrent();
+  if (c.messages.length === 0 || c.title === 'New Chat' || c.title === 'Build Business AI') c.title = text.slice(0, 34);
+  c.messages.push({ role: 'user', content: text }); input.value = ''; input.style.height = 'auto'; saveChats(); renderChat();
+  const col = document.getElementById('msg-col');
+  const loader = document.createElement('div'); loader.className = 'row';
+  loader.innerHTML = `<div class="avatar">AI</div><div class="bubble-ai dots"><span></span><span></span><span></span></div>`;
+  col.appendChild(loader); document.getElementById('scroll-box').scrollTop = 999999; document.getElementById('send-btn').disabled = true;
+  try {
+    const res = await fetch('/api/studio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: c.mode, messages: c.messages }) });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    c.messages.push({ role: 'assistant', content: data.answer });
+    if (data.slug) { c.link = data.slug; c.title = data.bizName || c.title; loadBusinesses(); }
+    saveChats();
+  } catch (err) {
+    c.messages.push({ role: 'assistant', content: "Error connecting to Ollama. Make sure Ollama is running." }); saveChats();
+  } finally { document.getElementById('send-btn').disabled = false; renderChat(); }
+}
+
+// Check if already logged in on page load
+(async () => {
+  const res = await fetch('/api/auth/me');
+  if (res.ok) { const d = await res.json(); enterApp(d.username); }
+})();
+</script>
+</body>
+</html>
+
+
