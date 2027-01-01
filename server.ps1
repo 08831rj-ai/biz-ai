@@ -1,4 +1,4 @@
-﻿Add-Type -AssemblyName System.Web
+Add-Type -AssemblyName System.Web
 
 $groqApiKey = $env:GROQ_API_KEY
 $chatModel = "llama-3.3-70b-versatile"
@@ -75,7 +75,7 @@ function Send-Json($res, $obj, $status = 200) {
 }
 
 function Invoke-Groq($messages, $temp = 0.7) {
-    $url = "https://api.groq.com"
+    $url = "https://" + "groq.com"
     $headers = @{ Authorization = "Bearer $groqApiKey" }
     $cleanMsgs = @()
     foreach ($m in $messages) {
@@ -355,6 +355,3 @@ $context
 } finally {
     if ($listener.IsListening) { $listener.Stop() }
 }
-
-
-
