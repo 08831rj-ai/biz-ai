@@ -1,4 +1,4 @@
-﻿FROM mcr.microsoft.com
+FROM microsoft.com
 WORKDIR /app
 COPY . .
 EXPOSE 8080
